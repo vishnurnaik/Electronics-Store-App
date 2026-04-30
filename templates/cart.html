@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% block title %}Cart - VStore{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h2 class="section-title mb-4">Your Cart</h2>
+  {% if items %}
+  <div class="cart-container">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th style="width: 120px;">Quantity</th>
+          <th>Price</th>
+          <th>Subtotal</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for item in items %}
+        <tr data-item="{{ item.id }}">
+          <td>
+            <div class="d-flex align-items-center">
+              <div class="cart-item-image">
+                <img src="{{ url_for('static', filename=item.image_url.replace('/static/', '').replace('static/', '')) if not item.image_url.startswith('http') else item.image_url }}" 
+                     class="cart-item-img" alt="{{ item.name }}">
+              </div>
+              <div class="cart-item-details">
+                <h5 class="cart-item-title">{{ item.name }}</h5>
+                <p class="cart-item-desc">{{ item.description }}</p>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="quantity-selector">
+              <button class="qty-btn" onclick="updateQty(this, -1)">-</button>
+              <input type="number" class="qty-input" min="1" value="{{ item.qty }}">
+              <button class="qty-btn" onclick="updateQty(this, 1)">+</button>
+            </div>
+          </td>
+          <td class="price">₹{{ '%.2f'|format(item.price * 82.75)|int }}</td>
+          <td class="subtotal">₹{{ '%.2f'|format(item.subtotal * 82.75)|int }}</td>
+          <td>
+            <button class="btn btn-outline-danger remove-btn">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="cart-summary">
+      <div class="cart-total">
+        <span class="total-label">Total:</span>
+        <span class="total-amount" id="total">₹{{ '%.2f'|format(total * 82.75)|int }}</span>
+      </div>
+      <button class="btn btn-primary checkout-btn" disabled>
+        <i class="bi bi-credit-card me-2"></i>Proceed to Checkout
+      </button>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-cart">
+    <i class="bi bi-cart-x"></i>
+    <p>Your cart is empty.</p>
+    <a href="{{ url_for('home') }}" class="btn btn-primary">
+      <i class="bi bi-shop me-2"></i>Continue Shopping
+    </a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateQty(btn, change) {
+  const input = btn.parentElement.querySelector('.qty-input');
+  const newValue = Math.max(1, parseInt(input.value) + change);
+  input.value = newValue;
+  input.dispatchEvent(new Event('change'));
+}
+
+function refreshPage() {
+  location.reload();
+}
+
+document.querySelectorAll('.qty-input').forEach(input => {
+  input.addEventListener('change', e => {
+    const row = e.target.closest('tr[data-item]');
+    const itemId = parseInt(row.dataset.item);
+    const qty = parseInt(e.target.value) || 1;
+
+    fetch("{{ url_for('update_cart') }}", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ item_id: itemId, quantity: qty })
+    }).then(res => res.json()).then(refreshPage);
+  });
+});
+
+document.querySelectorAll('.remove-btn').forEach(btn => {
+  btn.addEventListener('click', e => {
+    const row = e.target.closest('tr[data-item]');
+    const itemId = parseInt(row.dataset.item);
+
+    fetch("{{ url_for('remove_from_cart') }}", {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ item_id: itemId })
+    }).then(res => res.json()).then(refreshPage);
+  });
+});
+</script>
+{% endblock %} 
